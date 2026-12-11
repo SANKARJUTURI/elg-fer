@@ -60,3 +60,13 @@ python -m elg_fer.app runs/elg.pt
 ```
 
 Open a photo or start the webcam. The app detects frontal faces and overlays the predicted class and softmax score on each face. It runs on CPU using the supplied checkpoint. Images and webcam frames stay local.
+
+## Browser image tester
+
+Open the [live ELG-FER image tester](https://sankarjuturi.github.io/elg-fer/) and choose a photo with a front-facing face. OpenCV detects faces and the full-data FER2013 model classifies each crop with [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/). Image processing runs in the browser. The first prediction downloads the model and browser runtimes.
+
+To rebuild the browser model after training, install `onnx` in the project Python environment and run:
+
+```sh
+python -m web.export_model runs/fer2013-full-data/elg.pt web/elg-fer.onnx
+```
