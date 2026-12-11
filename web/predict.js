@@ -29,15 +29,24 @@ async function loadDetector() {
     script.onerror = () => { script.remove(); reject(new Error("Could not load OpenCV")); };
     document.head.append(script);
   });
-  const cv = await globalThis.cv;
-  if (!cv.Mat) {
+  let cv = globalThis.cv;
+  if (!cv.Mat && typeof cv.then === "function") {
+    await new Promise((resolve, reject) => {
+      cv.then(runtime => { cv = runtime ?? cv; resolve(); }, reject);
+    });
+  } else if (!cv.Mat) {
     await new Promise(resolve => { cv.onRuntimeInitialized = resolve; });
   }
   const response = await fetch(new URL("./frontal-face.xml", import.meta.url));
   if (!response.ok) throw new Error("Could not load the face detector");
-  cv.FS.writeFile("frontal-face.xml", new Uint8Array(await response.arrayBuffer()));
+  const data = new Uint8Array(await response.arrayBuffer());
+  if (cv.FS) {
+    cv.FS.writeFile("/frontal-face.xml", data);
+  } else {
+    cv.FS_createDataFile("/", "frontal-face.xml", data, true, false, false);
+  }
   const detector = new cv.CascadeClassifier();
-  if (!detector.load("frontal-face.xml")) {
+  if (!detector.load("/frontal-face.xml")) {
     detector.delete();
     throw new Error("Could not initialize the face detector");
   }
