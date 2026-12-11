@@ -1,0 +1,146 @@
+import argparse
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+
+import cv2
+import numpy as np
+from PIL import Image, ImageOps, ImageTk
+import torch
+
+from .data import preprocess
+from .model import CLASSES, load_model
+
+
+class ExpressionApp:
+    def __init__(self, root, model):
+        self.root = root
+        self.model = model
+        self.transform = preprocess()
+        self.detector = cv2.CascadeClassifier(
+            cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+        )
+        if self.detector.empty():
+            raise RuntimeError("OpenCV could not load its frontal face detector")
+        self.camera = None
+        self.job = None
+        self.annotated_image = None
+        root.title("ELG-FER · Expression Recognition")
+        root.geometry("840x680")
+        root.minsize(620, 500)
+        toolbar = ttk.Frame(root, padding=14)
+        toolbar.pack(fill="x")
+        ttk.Button(toolbar, text="Open Image…", command=self.open_image).pack(side="left")
+        self.camera_button = ttk.Button(toolbar, text="Start Webcam", command=self.toggle_camera)
+        self.camera_button.pack(side="left", padx=8)
+        self.status = tk.StringVar(value="Open an image or start your webcam.")
+        ttk.Label(root, textvariable=self.status, padding=(14, 6)).pack(side="bottom", fill="x")
+        self.preview = tk.Label(root, bg="#17212b", fg="white", text="Image and webcam preview")
+        self.preview.pack(fill="both", expand=True, padx=14, pady=(0, 8))
+        self.preview.bind("<Configure>", self.render_preview)
+        root.protocol("WM_DELETE_WINDOW", self.close)
+
+    @torch.inference_mode()
+    def annotate(self, frame):
+        gray = cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY)
+        faces = self.detector.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5,
+                                              minSize=(30, 30))
+        if len(faces) == 0:
+            return frame, 0
+        crops = [self.transform(Image.fromarray(frame[y:y+h, x:x+w])) for x, y, w, h in faces]
+        scores, labels = self.model(torch.stack(crops)).softmax(1).max(1)
+        frame = frame.copy()
+        for (x, y, w, h), score, label in zip(faces, scores, labels):
+            color = (80, 225, 175)
+            caption = f"{CLASSES[label].title()} {score:.0%}"
+            cv2.rectangle(frame, (x, y), (x+w, y+h), color, 2)
+            position = (x, max(18, y - 7))
+            cv2.putText(frame, caption, position, cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 3)
+            cv2.putText(frame, caption, position, cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 1)
+        return frame, len(faces)
+
+    def display(self, frame):
+        annotated, count = self.annotate(frame)
+        self.annotated_image = Image.fromarray(annotated)
+        self.render_preview()
+        self.status.set(f"Faces detected · {count}" if count else "No faces detected.")
+
+    def render_preview(self, event=None):
+        if self.annotated_image is None:
+            return
+        width, height = self.preview.winfo_width(), self.preview.winfo_height()
+        if width <= 1 or height <= 1:
+            width, height = 812, 550
+        image = self.annotated_image.copy()
+        image.thumbnail((width, height))
+        self.photo = ImageTk.PhotoImage(image)
+        self.preview.configure(image=self.photo, text="")
+
+    def open_image(self):
+        self.stop_camera()
+        path = filedialog.askopenfilename(filetypes=[
+            ("Images", "*.jpg *.jpeg *.png *.webp *.bmp"), ("All files", "*")
+        ])
+        if path:
+            try:
+                with Image.open(path) as source:
+                    image = ImageOps.exif_transpose(source).convert("RGB")
+                    image.thumbnail((1600, 1600))
+                self.display(np.asarray(image))
+            except (OSError, ValueError) as error:
+                messagebox.showerror("Could not open image", str(error))
+
+    def toggle_camera(self):
+        if self.camera is not None:
+            self.stop_camera()
+            self.status.set("Webcam stopped.")
+            return
+        self.camera = cv2.VideoCapture(0)
+        if not self.camera.isOpened():
+            self.stop_camera()
+            messagebox.showerror("Webcam unavailable", "Check your camera connection and permissions.")
+            return
+        self.camera.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+        self.camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+        self.camera_button.configure(text="Stop Webcam")
+        self.update_camera()
+
+    def update_camera(self):
+        self.job = None
+        success, frame = self.camera.read()
+        if not success:
+            self.stop_camera()
+            self.status.set("Webcam frame unavailable.")
+            return
+        self.display(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+        self.job = self.root.after(15, self.update_camera)
+
+    def stop_camera(self):
+        if self.job is not None:
+            self.root.after_cancel(self.job)
+            self.job = None
+        if self.camera is not None:
+            self.camera.release()
+            self.camera = None
+        self.camera_button.configure(text="Start Webcam")
+
+    def close(self):
+        self.stop_camera()
+        self.root.destroy()
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Open the ELG-FER desktop app")
+    parser.add_argument("checkpoint")
+    parser.add_argument("--threads", type=int, default=1)
+    args = parser.parse_args()
+    if args.threads < 1:
+        parser.error("Thread count must be positive")
+    torch.set_num_threads(args.threads)
+    model = load_model(args.checkpoint)
+    root = tk.Tk()
+    ExpressionApp(root, model)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
