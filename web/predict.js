@@ -67,7 +67,7 @@ async function classify(model, policy, {x, y, width, height}) {
 input.addEventListener("change", async () => {
   const file = input.files[0];
   if (!file) return;
-  input.disabled = true;
+  input.disabled = camera.disabled = true;
   preview.hidden = true;
   predictions.replaceChildren();
   try {
@@ -79,7 +79,18 @@ input.addEventListener("change", async () => {
     context.drawImage(bitmap, 0, 0, preview.width, preview.height);
     bitmap.close();
     preview.hidden = false;
-    status.textContent = "Loading model and checking for faces…";
+    await predict();
+  } catch (error) {
+    console.error(error);
+    status.textContent = preview.hidden ? "Could not open this image. Try another file." : "Prediction failed. Try selecting the image again.";
+  } finally {
+    input.disabled = camera.disabled = false;
+    input.value = "";
+  }
+});
+
+async function predict() {
+    if (!resources) status.textContent = "Loading models…";
     resources ??= Promise.all([
       ort.InferenceSession.create(new URL("./face-detection-yunet.onnx", import.meta.url).href, {executionProviders: ["wasm"]}),
       ort.InferenceSession.create(new URL("./elg-fer.onnx", import.meta.url).href, {executionProviders: ["wasm"]}),
@@ -97,11 +108,62 @@ input.addEventListener("change", async () => {
       item.textContent = results[index];
       predictions.append(item);
     });
+}
+
+const camera = document.querySelector("#camera");
+const video = document.createElement("video");
+video.muted = video.playsInline = true;
+let stream;
+let busy = false;
+
+function stopCamera() {
+  stream?.getTracks().forEach(track => track.stop());
+  stream = video.srcObject = null;
+  preview.hidden = true;
+  predictions.replaceChildren();
+  camera.textContent = "Start webcam";
+  input.disabled = camera.disabled = busy;
+  status.textContent = "Webcam stopped.";
+}
+
+async function frame() {
+  if (!stream) return;
+  busy = true;
+  try {
+    const scale = Math.min(1, 800 / video.videoWidth);
+    preview.width = Math.round(video.videoWidth * scale);
+    preview.height = Math.round(video.videoHeight * scale);
+    context.drawImage(video, 0, 0, preview.width, preview.height);
+    preview.hidden = false;
+    predictions.replaceChildren();
+    await predict();
+    if (stream) setTimeout(frame, 100);
+    else stopCamera();
   } catch (error) {
     console.error(error);
-    status.textContent = preview.hidden ? "Could not open this image. Try another file." : "Prediction failed. Try selecting the image again.";
+    stopCamera();
+    status.textContent = "Webcam prediction failed. Try opening a photo.";
   } finally {
-    input.disabled = false;
-    input.value = "";
+    busy = false;
+    if (!stream) input.disabled = camera.disabled = false;
   }
-});
+}
+
+camera.onclick = async () => {
+  if (stream) return stopCamera();
+  input.disabled = camera.disabled = true;
+  status.textContent = "Waiting for camera permission…";
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video: true, audio: false});
+    stream.getVideoTracks()[0].onended = stopCamera;
+    video.srcObject = stream;
+    await video.play();
+    camera.textContent = "Stop webcam";
+    camera.disabled = false;
+    frame();
+  } catch (error) {
+    stopCamera();
+    status.textContent = "Camera unavailable. Check browser permissions or choose a photo.";
+  }
+};
+window.addEventListener("pagehide", stopCamera);

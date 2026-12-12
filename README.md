@@ -1,4 +1,29 @@
-# ELG-FER
+# ELG-FER v1.0.0
+
+[Open the app](https://sankarjuturi.github.io/elg-fer/) · [Download the offline ZIP](https://github.com/SANKARJUTURI/elg-fer/releases/download/v1.0.0/ELG-FER.zip) · [Evaluation results](https://sankarjuturi.github.io/elg-fer/metrics.html)
+
+Extract the ZIP and open **ELG-FER.html** in a current Chrome or Edge browser on Windows, macOS or Linux. Choose a photo or start the webcam and grant camera permission. The ZIP includes both ONNX models and the runtime. No Python installation or local server is required. Tested with Chrome on macOS using a photo and a simulated webcam.
+
+The classifier estimates visible expressions. Its scores cannot establish what a person feels.
+
+## Architecture
+
+![Desktop inference pipeline with local and global features, gated fusion and attention](ELG-FER-architecture.svg)
+
+[High-resolution PNG](ELG-FER-architecture.png)
+
+## Reproduce the charts and offline package
+
+After setup, run these commands from the repository root.
+
+```sh
+python -m elg_fer --version
+python visualize.py reports/fer2013-pilot --show
+python visualize.py reports/fer2013-full-data
+python web/package_offline.py
+```
+
+Charts are saved in each report directory under `plots/`. The first offline build downloads ONNX Runtime Web 1.20.1 and license files. The output is `dist/ELG-FER.zip`.
 
 ELG-FER classifies visible facial expressions into anger, disgust, fear, happiness, sadness, surprise, and neutral. The project includes dataset importers, training and evaluation commands, and a local desktop app for still images and webcam video.
 
@@ -67,9 +92,11 @@ If you have the local checkpoint fine-tuned with more FER2013 examples of anger,
 python -m elg_fer.app runs/class-balance/elg.pt
 ```
 
+The included macOS launcher expects this project at `~/Desktop/Project`, a Python environment at `.venv312`, and the local checkpoint at `runs/class-balance/elg.pt`. Training checkpoints and datasets are excluded from the repository. Use the offline ZIP for a ready-to-run copy.
+
 ## Browser image tester
 
-Choose a photo with a front-facing face in the browser tester. YuNet checks for faces before the model fine-tuned on FER2013 and CK+48 classifies the accepted crops. Image processing runs in the browser, and the first prediction downloads both models and the runtime. [Live ELG-FER image tester](https://sankarjuturi.github.io/elg-fer/) · [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/)
+Choose a photo or start the webcam in the browser tester. YuNet checks for faces before the model fine-tuned on FER2013 and CK+48 classifies the accepted crops. Image processing runs in the browser, and the first prediction downloads both models and the runtime. [Live ELG-FER image tester](https://sankarjuturi.github.io/elg-fer/) · [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/)
 
 To rebuild the browser model after training, install `onnx` in the project Python environment and run the following command. The export writes the model and its matching confidence policy.
 

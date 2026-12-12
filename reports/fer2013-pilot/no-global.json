@@ -1,0 +1,159 @@
+{
+  "checkpoint": "runs/fer2013-pilot/no-global.pt",
+  "parameters": 8705263,
+  "estimated_flops": 315027616,
+  "uncounted_operators": {
+    "aten::mul": 43,
+    "aten::add": 31,
+    "aten::scaled_dot_product_attention": 8,
+    "aten::silu": 2,
+    "aten::sigmoid": 3,
+    "aten::rsub": 2,
+    "aten::mean": 1
+  },
+  "cpu_latency": {
+    "p50_ms": 223.56725000000034,
+    "p95_ms": 260.99129199999993
+  },
+  "cpu_threads": 4,
+  "classification_device": "mps",
+  "datasets": [
+    {
+      "manifest": "data/fer-pilot.csv",
+      "split": "test",
+      "samples": 350,
+      "accuracy": 0.38,
+      "classification_report": {
+        "anger": {
+          "precision": 0.4090909090909091,
+          "recall": 0.18,
+          "f1-score": 0.25,
+          "support": 50.0
+        },
+        "disgust": {
+          "precision": 0.5588235294117647,
+          "recall": 0.38,
+          "f1-score": 0.4523809523809524,
+          "support": 50.0
+        },
+        "fear": {
+          "precision": 0.19047619047619047,
+          "recall": 0.24,
+          "f1-score": 0.21238938053097345,
+          "support": 50.0
+        },
+        "happiness": {
+          "precision": 0.4117647058823529,
+          "recall": 0.42,
+          "f1-score": 0.4158415841584158,
+          "support": 50.0
+        },
+        "sadness": {
+          "precision": 0.3870967741935484,
+          "recall": 0.24,
+          "f1-score": 0.2962962962962963,
+          "support": 50.0
+        },
+        "surprise": {
+          "precision": 0.449438202247191,
+          "recall": 0.8,
+          "f1-score": 0.5755395683453237,
+          "support": 50.0
+        },
+        "neutral": {
+          "precision": 0.3333333333333333,
+          "recall": 0.4,
+          "f1-score": 0.36363636363636365,
+          "support": 50.0
+        },
+        "accuracy": 0.38,
+        "macro avg": {
+          "precision": 0.3914319492336129,
+          "recall": 0.37999999999999995,
+          "f1-score": 0.36658344933547504,
+          "support": 350.0
+        },
+        "weighted avg": {
+          "precision": 0.3914319492336129,
+          "recall": 0.38,
+          "f1-score": 0.36658344933547504,
+          "support": 350.0
+        }
+      },
+      "confusion_matrix_order": [
+        "anger",
+        "disgust",
+        "fear",
+        "happiness",
+        "sadness",
+        "surprise",
+        "neutral"
+      ],
+      "confusion_matrix": [
+        [
+          9,
+          8,
+          10,
+          7,
+          2,
+          6,
+          8
+        ],
+        [
+          1,
+          19,
+          10,
+          9,
+          2,
+          3,
+          6
+        ],
+        [
+          3,
+          1,
+          12,
+          1,
+          6,
+          17,
+          10
+        ],
+        [
+          1,
+          0,
+          13,
+          21,
+          3,
+          6,
+          6
+        ],
+        [
+          2,
+          4,
+          14,
+          7,
+          12,
+          5,
+          6
+        ],
+        [
+          2,
+          0,
+          0,
+          2,
+          2,
+          40,
+          4
+        ],
+        [
+          4,
+          2,
+          4,
+          4,
+          4,
+          12,
+          20
+        ]
+      ]
+    }
+  ]
+}

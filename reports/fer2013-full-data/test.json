@@ -1,0 +1,162 @@
+{
+  "checkpoint": "runs/fer2013-full-data/elg.pt",
+  "parameters": 8743567,
+  "estimated_flops": 315034528,
+  "uncounted_operators": {
+    "aten::mul": 43,
+    "aten::add": 33,
+    "aten::scaled_dot_product_attention": 8,
+    "aten::silu": 2,
+    "aten::avg_pool2d": 1,
+    "aten::_native_multi_head_attention": 1,
+    "aten::reshape_as": 1,
+    "aten::sigmoid": 3,
+    "aten::rsub": 2,
+    "aten::mean": 1
+  },
+  "cpu_latency": {
+    "p50_ms": 32.10550000000012,
+    "p95_ms": 35.48620800000002
+  },
+  "cpu_threads": 1,
+  "classification_device": "mps",
+  "datasets": [
+    {
+      "manifest": "data/fer.csv",
+      "split": "test",
+      "samples": 3589,
+      "accuracy": 0.5801058790749513,
+      "classification_report": {
+        "anger": {
+          "precision": 0.5257985257985258,
+          "recall": 0.43584521384928715,
+          "f1-score": 0.4766146993318486,
+          "support": 491.0
+        },
+        "disgust": {
+          "precision": 0.31746031746031744,
+          "recall": 0.36363636363636365,
+          "f1-score": 0.3389830508474576,
+          "support": 55.0
+        },
+        "fear": {
+          "precision": 0.4318181818181818,
+          "recall": 0.2159090909090909,
+          "f1-score": 0.2878787878787879,
+          "support": 528.0
+        },
+        "happiness": {
+          "precision": 0.7989528795811518,
+          "recall": 0.8680318543799772,
+          "f1-score": 0.8320610687022901,
+          "support": 879.0
+        },
+        "sadness": {
+          "precision": 0.4120603015075377,
+          "recall": 0.41414141414141414,
+          "f1-score": 0.41309823677581864,
+          "support": 594.0
+        },
+        "surprise": {
+          "precision": 0.6167664670658682,
+          "recall": 0.7427884615384616,
+          "f1-score": 0.6739367502726281,
+          "support": 416.0
+        },
+        "neutral": {
+          "precision": 0.5187032418952618,
+          "recall": 0.6645367412140575,
+          "f1-score": 0.5826330532212886,
+          "support": 626.0
+        },
+        "accuracy": 0.5801058790749513,
+        "macro avg": {
+          "precision": 0.5173657021609779,
+          "recall": 0.5292698770955218,
+          "f1-score": 0.5150293781471599,
+          "support": 3589.0
+        },
+        "weighted avg": {
+          "precision": 0.5661615696852992,
+          "recall": 0.5801058790749513,
+          "f1-score": 0.5646447190394642,
+          "support": 3589.0
+        }
+      },
+      "confusion_matrix_order": [
+        "anger",
+        "disgust",
+        "fear",
+        "happiness",
+        "sadness",
+        "surprise",
+        "neutral"
+      ],
+      "confusion_matrix": [
+        [
+          214,
+          11,
+          25,
+          26,
+          93,
+          25,
+          97
+        ],
+        [
+          22,
+          20,
+          0,
+          4,
+          3,
+          4,
+          2
+        ],
+        [
+          77,
+          14,
+          114,
+          28,
+          124,
+          93,
+          78
+        ],
+        [
+          17,
+          2,
+          12,
+          763,
+          24,
+          28,
+          33
+        ],
+        [
+          58,
+          9,
+          42,
+          61,
+          246,
+          17,
+          161
+        ],
+        [
+          11,
+          2,
+          44,
+          26,
+          9,
+          309,
+          15
+        ],
+        [
+          8,
+          5,
+          27,
+          47,
+          98,
+          25,
+          416
+        ]
+      ]
+    }
+  ]
+}

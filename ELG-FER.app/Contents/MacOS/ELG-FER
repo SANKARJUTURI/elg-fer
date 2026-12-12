@@ -1,0 +1,8 @@
+#!/bin/zsh
+export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+exec >> "$HOME/Library/Logs/ELG-FER.log" 2>&1
+date
+if cd "$HOME/Desktop/Project" && .venv312/bin/python -m elg_fer.app runs/class-balance/elg.pt; then
+    exit 0
+fi
+osascript -e 'display alert "ELG-FER could not start" message "Check that Project is on your Desktop. Details are in ~/Library/Logs/ELG-FER.log." as critical'

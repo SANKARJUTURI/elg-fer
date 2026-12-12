@@ -10,6 +10,7 @@ import torch
 from torch.nn import functional as F
 from torch.utils.data import DataLoader
 
+from . import __version__
 from .data import Faces
 from .model import ABLATIONS, CLASSES, SIZE, build, load_model
 
@@ -142,6 +143,7 @@ def evaluate(args):
 
 def main():
     parser = argparse.ArgumentParser(description="Train and evaluate ELG-FER")
+    parser.add_argument("--version", action="version", version=f"ELG-FER {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     training = commands.add_parser("train")
     training.add_argument("manifest")

@@ -6,3 +6,4 @@ fvcore>=0.1.5
 opencv-python>=4.8,<5
 Pillow>=10,<13
 numpy>=1.24,<3
+matplotlib>=3.7,<4

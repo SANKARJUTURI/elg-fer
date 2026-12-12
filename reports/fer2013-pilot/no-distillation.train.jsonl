@@ -1,0 +1,2 @@
+{"epoch": 1, "train_loss": 1.4565620074953352, "validation_accuracy": 0.3}
+{"epoch": 2, "train_loss": 1.1136189103126526, "validation_accuracy": 0.40285714285714286}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>ELG-FER</string>
+<key>CFBundleIdentifier</key><string>local.elgfer.desktop</string>
+<key>CFBundleExecutable</key><string>ELG-FER</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.0.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>NSCameraUsageDescription</key><string>ELG-FER uses your camera for local expression recognition when you select Start Webcam.</string>
+</dict></plist>
