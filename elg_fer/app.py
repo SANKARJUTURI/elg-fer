@@ -8,6 +8,7 @@ from PIL import Image, ImageOps, ImageTk
 import torch
 
 from .data import preprocess
+from .faces import FaceDetector
 from .model import CLASSES, load_model
 
 
@@ -16,11 +17,7 @@ class ExpressionApp:
         self.root = root
         self.model = model
         self.transform = preprocess()
-        self.detector = cv2.CascadeClassifier(
-            cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
-        )
-        if self.detector.empty():
-            raise RuntimeError("OpenCV could not load its frontal face detector")
+        self.detector = FaceDetector()
         self.camera = None
         self.job = None
         self.annotated_image = None
@@ -41,17 +38,21 @@ class ExpressionApp:
 
     @torch.inference_mode()
     def annotate(self, frame):
-        gray = cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY)
-        faces = self.detector.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5,
-                                              minSize=(30, 30))
-        if len(faces) == 0:
+        faces = self.detector.detect(frame)
+        if not faces:
             return frame, 0
         crops = [self.transform(Image.fromarray(frame[y:y+h, x:x+w])) for x, y, w, h in faces]
-        scores, labels = self.model(torch.stack(crops)).softmax(1).max(1)
+        policy = self.model.inference_policy
+        logits = self.model(torch.stack(crops))
+        scores, labels = (logits / policy["temperature"]).softmax(1).max(1)
         frame = frame.copy()
         for (x, y, w, h), score, label in zip(faces, scores, labels):
-            color = (80, 225, 175)
-            caption = f"{CLASSES[label].title()} {score:.0%}"
+            if score >= policy["threshold"]:
+                color = (80, 225, 175)
+                caption = f"{CLASSES[label].title()} {score:.0%}"
+            else:
+                color = (255, 205, 105)
+                caption = "Expression uncertain"
             cv2.rectangle(frame, (x, y), (x+w, y+h), color, 2)
             position = (x, max(18, y - 7))
             cv2.putText(frame, caption, position, cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 3)

@@ -1,5 +1,7 @@
 """Export the trained classifier for browser inference."""
 import argparse
+import json
+from pathlib import Path
 
 import torch
 
@@ -17,6 +19,9 @@ def main():
         model, torch.zeros(1, 3, SIZE, SIZE), args.output,
         input_names=["image"], output_names=["logits"], opset_version=17,
         dynamo=False,
+    )
+    Path(args.output).with_suffix(".policy.json").write_text(
+        json.dumps(model.inference_policy, indent=2) + "\n", encoding="utf-8"
     )
 
 

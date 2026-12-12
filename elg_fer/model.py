@@ -104,4 +104,5 @@ def load_model(path, device="cpu", expected_variant=None):
         raise ValueError(f"Checkpoint variant must be {expected_variant}")
     model = build(checkpoint["variant"])
     model.load_state_dict(checkpoint["model"])
+    model.inference_policy = checkpoint.get("inference_policy", {"temperature": 1.0, "threshold": 0.6})
     return model.to(device).eval()

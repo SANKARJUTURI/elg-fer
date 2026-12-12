@@ -1,3 +1,4 @@
+import {decodeFaces, detectorSize} from "./face-detector.js";
 import * as ort from "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.mjs";
 
 const classes = ["Anger", "Disgust", "Fear", "Happiness", "Sadness", "Surprise", "Neutral"];
@@ -17,58 +18,36 @@ crop.width = crop.height = size;
 const cropContext = crop.getContext("2d", { willReadFrequently: true });
 let resources;
 
-async function loadDetector() {
-  await new Promise((resolve, reject) => {
-    if (globalThis.cv) {
-      resolve();
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = "https://docs.opencv.org/4.10.0/opencv.js";
-    script.onload = resolve;
-    script.onerror = () => { script.remove(); reject(new Error("Could not load OpenCV")); };
-    document.head.append(script);
-  });
-  let cv = globalThis.cv;
-  if (!cv.Mat && typeof cv.then === "function") {
-    await new Promise((resolve, reject) => {
-      cv.then(runtime => { cv = runtime ?? cv; resolve(); }, reject);
-    });
-  } else if (!cv.Mat) {
-    await new Promise(resolve => { cv.onRuntimeInitialized = resolve; });
+const detectorCanvas = document.createElement("canvas");
+detectorCanvas.width = detectorCanvas.height = detectorSize;
+const detectorContext = detectorCanvas.getContext("2d", { willReadFrequently: true });
+
+async function findFaces(detector) {
+  const scale = detectorSize / Math.max(preview.width, preview.height);
+  const width = Math.max(1, Math.round(preview.width * scale));
+  const height = Math.max(1, Math.round(preview.height * scale));
+  detectorContext.clearRect(0, 0, detectorSize, detectorSize);
+  detectorContext.drawImage(preview, 0, 0, width, height);
+  const rgba = detectorContext.getImageData(0, 0, detectorSize, detectorSize).data;
+  const area = detectorSize * detectorSize;
+  const bgr = new Float32Array(3 * area);
+  for (let index = 0; index < area; index++) {
+    bgr[index] = rgba[4 * index + 2];
+    bgr[area + index] = rgba[4 * index + 1];
+    bgr[2 * area + index] = rgba[4 * index];
   }
-  const response = await fetch(new URL("./frontal-face.xml", import.meta.url));
-  if (!response.ok) throw new Error("Could not load the face detector");
-  const data = new Uint8Array(await response.arrayBuffer());
-  if (cv.FS) {
-    cv.FS.writeFile("/frontal-face.xml", data);
-  } else {
-    cv.FS_createDataFile("/", "frontal-face.xml", data, true, false, false);
-  }
-  const detector = new cv.CascadeClassifier();
-  if (!detector.load("/frontal-face.xml")) {
-    detector.delete();
-    throw new Error("Could not initialize the face detector");
-  }
-  return {cv, detector};
+  const input = new ort.Tensor("float32", bgr, [1, 3, detectorSize, detectorSize]);
+  const outputs = await detector.run({input});
+  return decodeFaces(outputs, width, height, preview.width, preview.height);
 }
 
-function findFaces({cv, detector}) {
-  const source = cv.imread(preview);
-  const gray = new cv.Mat();
-  const faces = new cv.RectVector();
-  try {
-    cv.cvtColor(source, gray, cv.COLOR_RGBA2GRAY);
-    detector.detectMultiScale(gray, faces, 1.1, 5, 0, new cv.Size(30, 30));
-    return Array.from({length: faces.size()}, (_, index) => faces.get(index));
-  } finally {
-    faces.delete();
-    gray.delete();
-    source.delete();
-  }
+async function loadPolicy() {
+  const response = await fetch(new URL("./elg-fer.policy.json", import.meta.url));
+  if (!response.ok) throw new Error("Could not load the expression confidence policy");
+  return response.json();
 }
 
-async function classify(model, {x, y, width, height}) {
+async function classify(model, policy, {x, y, width, height}) {
   cropContext.drawImage(preview, x, y, width, height, 0, 0, size, size);
   const rgba = cropContext.getImageData(0, 0, size, size).data;
   const area = size * size;
@@ -80,7 +59,8 @@ async function classify(model, {x, y, width, height}) {
   }
   const {logits} = await model.run({image: new ort.Tensor("float32", values, [1, 3, size, size])});
   const peak = Math.max(...logits.data);
-  const score = 1 / logits.data.reduce((sum, value) => sum + Math.exp(value - peak), 0);
+  const score = 1 / logits.data.reduce((sum, value) => sum + Math.exp((value - peak) / policy.temperature), 0);
+  if (!(score >= policy.threshold)) return "Expression uncertain";
   return `${classes[logits.data.indexOf(peak)]} · ${(100 * score).toFixed(1)}% model score`;
 }
 
@@ -101,13 +81,14 @@ input.addEventListener("change", async () => {
     preview.hidden = false;
     status.textContent = "Loading model and checking for faces…";
     resources ??= Promise.all([
-      loadDetector(),
+      ort.InferenceSession.create(new URL("./face-detection-yunet.onnx", import.meta.url).href, {executionProviders: ["wasm"]}),
       ort.InferenceSession.create(new URL("./elg-fer.onnx", import.meta.url).href, {executionProviders: ["wasm"]}),
+      loadPolicy(),
     ]).catch(error => { resources = undefined; throw error; });
-    const [detector, model] = await resources;
-    const faces = findFaces(detector);
-    const results = await Promise.all(faces.map(face => classify(model, face)));
-    status.textContent = faces.length ? `${faces.length} ${faces.length === 1 ? "face" : "faces"} detected.` : "No front-facing faces detected.";
+    const [detector, model, policy] = await resources;
+    const faces = await findFaces(detector);
+    const results = await Promise.all(faces.map(face => classify(model, policy, face)));
+    status.textContent = faces.length ? `${faces.length} ${faces.length === 1 ? "face" : "faces"} detected.` : "No faces detected.";
     faces.forEach(({x, y, width, height}, index) => {
       context.strokeStyle = "#50e1af";
       context.lineWidth = Math.max(2, preview.width / 300);

@@ -40,9 +40,14 @@ tbody th { font-weight: 550; }
 <main>
 <header>
 <h1>ELG-FER metrics</h1>
-<p>FER2013 evaluation and training results</p>
-<nav aria-label="Report sections"><a href="#official">Official test</a><a href="#classes">Per class</a><a href="#matrix">Confusion matrix</a><a href="#pilot">Pilot ablations</a><a href="#training">Training</a></nav>
+<p>FER2013 and CK+48 evaluation results</p>
+<nav aria-label="Report sections"><a href="#current">Current model</a><a href="#official">Official test</a><a href="#classes">Per class</a><a href="#matrix">Confusion matrix</a><a href="#pilot">Pilot ablations</a><a href="#training">Training</a></nav>
 </header>
+<section id="current">
+<h2>Current browser model</h2>
+<div class="scroll" tabindex="0"><table><caption>Held-out facial expression crops</caption><thead><tr><th scope="col">Dataset</th><th scope="col">Images receiving a label</th><th scope="col">Top-1 accuracy</th><th scope="col">Accuracy when labeled</th></tr></thead><tbody><tr><th scope="row">FER2013</th><td>69.66%</td><td>62.78%</td><td>72.56%</td></tr><tr><th scope="row">CK+48</th><td>77.78%</td><td>83.70%</td><td>92.38%</td></tr></tbody></table></div>
+<p class="note">The tests contain 3,589 FER2013 images and 135 CK+48 images. Top-1 accuracy counts the best guess for every image. The remaining sections show earlier FER2013 experiments.</p>
+</section>
 <dl aria-label="Full-data checkpoint summary"><div><dt>Test accuracy</dt><dd>58.01%</dd></div><div><dt>Test macro F1</dt><dd>51.50%</dd></div><div><dt>Validation accuracy</dt><dd>57.45%</dd></div><div><dt>Test images</dt><dd>3,589</dd></div></dl>
 <section id="official">
 <h2>Official test comparison</h2>

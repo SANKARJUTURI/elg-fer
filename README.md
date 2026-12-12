@@ -59,14 +59,20 @@ Use `evaluate --device mps` or `evaluate --device cuda` to accelerate dataset cl
 python -m elg_fer.app runs/elg.pt
 ```
 
-Open a photo or start the webcam. The app detects frontal faces and overlays the predicted class and softmax score on each face. It runs on CPU using the supplied checkpoint. Images and webcam frames stay local.
+Open a photo or start the webcam. The app checks YuNet's face detection score and facial landmarks before running the expression classifier. Accepted faces show a predicted expression with its model score or **Expression uncertain**. The app uses the checkpoint's confidence policy when available and a 60% score cutoff for older checkpoints. It runs on CPU using the supplied checkpoint. Images and webcam frames stay local. [OpenCV Zoo YuNet model](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet)
+
+If you have the local checkpoint fine-tuned with more FER2013 examples of anger, fear, and sadness, run:
+
+```sh
+python -m elg_fer.app runs/class-balance/elg.pt
+```
 
 ## Browser image tester
 
-Open the [live ELG-FER image tester](https://sankarjuturi.github.io/elg-fer/) and choose a photo with a front-facing face. OpenCV detects faces and the full-data FER2013 model classifies each crop with [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/). Image processing runs in the browser. The first prediction downloads the model and browser runtimes.
+Choose a photo with a front-facing face in the browser tester. YuNet checks for faces before the model fine-tuned on FER2013 and CK+48 classifies the accepted crops. Image processing runs in the browser, and the first prediction downloads both models and the runtime. [Live ELG-FER image tester](https://sankarjuturi.github.io/elg-fer/) · [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/)
 
-To rebuild the browser model after training, install `onnx` in the project Python environment and run:
+To rebuild the browser model after training, install `onnx` in the project Python environment and run the following command. The export writes the model and its matching confidence policy.
 
 ```sh
-python -m web.export_model runs/fer2013-full-data/elg.pt web/elg-fer.onnx
+python -m web.export_model runs/class-balance/elg.pt web/elg-fer.onnx
 ```
