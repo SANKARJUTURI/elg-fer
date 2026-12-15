@@ -1,8 +1,8 @@
-# ELG-FER v1.0.0
+# ELG-FER v1.1.0
 
-[Open the app](https://sankarjuturi.github.io/elg-fer/) · [Download the offline ZIP](https://github.com/SANKARJUTURI/elg-fer/releases/download/v1.0.0/ELG-FER.zip) · [Evaluation results](https://sankarjuturi.github.io/elg-fer/metrics.html)
+[Open the app](https://sankarjuturi.github.io/elg-fer/) · [Download the Mac app (Apple silicon)](https://github.com/SANKARJUTURI/elg-fer/releases/download/v1.1.0/ELG-FER.dmg) · [Evaluation results](https://sankarjuturi.github.io/elg-fer/metrics.html)
 
-Extract the ZIP and open **ELG-FER.html** in a current Chrome or Edge browser on Windows, macOS or Linux. Choose a photo or start the webcam and grant camera permission. The ZIP includes both ONNX models and the runtime. No Python installation or local server is required. Tested with Chrome on macOS using a photo and a simulated webcam.
+Open the disk image, drag ELG-FER to Applications, then open ELG-FER. No Python or browser is required. This build is not notarized and macOS may block it. Use the online version on other platforms.
 
 The classifier estimates visible expressions. Its scores cannot establish what a person feels.
 
@@ -20,12 +20,19 @@ After setup, run these commands from the repository root.
 python -m elg_fer --version
 python visualize.py reports/fer2013-pilot --show
 python visualize.py reports/fer2013-full-data
-python web/package_offline.py
+python render_metrics.py
 ```
 
-Charts are saved in each report directory under `plots/`. The first offline build downloads ONNX Runtime Web 1.20.1 and license files. The output is `dist/ELG-FER.zip`.
+Charts are saved in each report directory under `plots/`. Run `python evaluate_current.py` with the local datasets and checkpoint to regenerate `reports/current.json` before rendering a new evaluation.
 
-ELG-FER classifies visible facial expressions into anger, disgust, fear, happiness, sadness, surprise, and neutral. The project includes dataset importers, training and evaluation commands, and a local desktop app for still images and webcam video.
+On an Apple silicon Mac with the project dependencies and Tk in .venv312, build the desktop release from the repository root. The checkpoint must be available at `runs/class-balance/elg.pt`.
+
+```sh
+.venv312/bin/python -m pip install --target dist/build-tools pyinstaller==6.22.3
+bash desktop/build.sh
+```
+
+The result is `dist/ELG-FER.dmg`.
 
 ## Setup
 
@@ -92,7 +99,7 @@ If you have the local checkpoint fine-tuned with more FER2013 examples of anger,
 python -m elg_fer.app runs/class-balance/elg.pt
 ```
 
-The included macOS launcher expects this project at `~/Desktop/Project`, a Python environment at `.venv312`, and the local checkpoint at `runs/class-balance/elg.pt`. Training checkpoints and datasets are excluded from the repository. Use the offline ZIP for a ready-to-run copy.
+The included macOS launcher expects this project at `~/Desktop/Project`, a Python environment at `.venv312`, and the local checkpoint at `runs/class-balance/elg.pt`. Training checkpoints and datasets are excluded from the repository. Use the release disk image for a self-contained Mac app.
 
 ## Browser image tester
 
