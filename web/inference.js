@@ -13,10 +13,11 @@ let resources;
 async function detect(detector, {rgba, width, height, originalWidth, originalHeight}) {
   const area = detectorSize * detectorSize;
   const bgr = new Float32Array(3 * area);
-  for (let index = 0; index < area; index++) {
-    bgr[index] = rgba[4 * index + 2];
-    bgr[area + index] = rgba[4 * index + 1];
-    bgr[2 * area + index] = rgba[4 * index];
+  for (let index = 0; index < width * height; index++) {
+    const offset = Math.floor(index / width) * detectorSize + index % width;
+    bgr[offset] = rgba[4 * index + 2];
+    bgr[area + offset] = rgba[4 * index + 1];
+    bgr[2 * area + offset] = rgba[4 * index];
   }
   const input = new ort.Tensor("float32", bgr, [1, 3, detectorSize, detectorSize]);
   const outputs = await detector.run({input});

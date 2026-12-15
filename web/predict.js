@@ -1,3 +1,4 @@
+import {resizeRGB} from "./resize.js";
 import {detectorSize, overlap} from "./face-detector.js?v=2";
 
 const size = 128;
@@ -9,14 +10,14 @@ function request(data) {
     if (location.protocol === "file:") return infer(data); // Bundled offline edition
     if (worker === undefined) {
       try {
-        worker = new Worker(new URL("./inference.js", import.meta.url), {type: "module"});
+        worker = new Worker(new URL("./inference.js?v=4", import.meta.url), {type: "module"});
       } catch {
         worker = null;
       }
     }
     if (!worker) {
       await new Promise(resolve => setTimeout(resolve, 0));
-      return (await import("./inference.js")).infer(data);
+      return (await import("./inference.js?v=4")).infer(data);
     }
     return new Promise((resolve, reject) => {
       worker.onmessage = ({data: reply}) => {
@@ -41,23 +42,27 @@ const preview = document.querySelector("#preview");
 const predictions = document.querySelector("#predictions");
 const context = preview.getContext("2d");
 const source = document.createElement("canvas");
-const capture = source.getContext("2d");
-const crop = document.createElement("canvas");
-crop.width = crop.height = size;
-const cropContext = crop.getContext("2d", { willReadFrequently: true });
+const capture = source.getContext("2d", {willReadFrequently: true});
 
-
-const detectorCanvas = document.createElement("canvas");
-detectorCanvas.width = detectorCanvas.height = detectorSize;
-const detectorContext = detectorCanvas.getContext("2d", { willReadFrequently: true });
+function captureRGB(image, width, height) {
+  const w = image.videoWidth || image.width;
+  const h = image.videoHeight || image.height;
+  if (source.width !== w) source.width = w;
+  if (source.height !== h) source.height = h;
+  capture.drawImage(image, 0, 0);
+  if (w !== width || h !== height) {
+    const data = resizeRGB(capture.getImageData(0, 0, w, h), width, height);
+    source.width = width;
+    source.height = height;
+    capture.putImageData(new ImageData(data, width, height), 0, 0);
+  }
+}
 
 async function findFaces(sx = 0, sy = 0, sw = source.width, sh = source.height) {
   const scale = detectorSize / Math.max(sw, sh);
   const width = Math.max(1, Math.round(sw * scale));
   const height = Math.max(1, Math.round(sh * scale));
-  detectorContext.clearRect(0, 0, detectorSize, detectorSize);
-  detectorContext.drawImage(source, sx, sy, sw, sh, 0, 0, width, height);
-  const rgba = detectorContext.getImageData(0, 0, detectorSize, detectorSize).data;
+  const rgba = resizeRGB(capture.getImageData(sx, sy, sw, sh), width, height);
   return request({type: "detect", rgba, width, height,
     originalWidth: sw, originalHeight: sh});
 }
@@ -81,8 +86,7 @@ async function scanPhoto() {
 }
 
 function classify({x, y, width, height}) {
-  cropContext.drawImage(source, x, y, width, height, 0, 0, size, size);
-  const rgba = cropContext.getImageData(0, 0, size, size).data;
+  const rgba = resizeRGB(capture.getImageData(x, y, width, height), size, size);
   return request({type: "classify", rgba});
 }
 
@@ -98,9 +102,8 @@ input.addEventListener("change", async () => {
     const bitmap = await createImageBitmap(file);
     const longest = Math.max(bitmap.width, bitmap.height);
     const scale = Math.min(1600 / longest, Math.max(1, 480 / longest));
-    source.width = Math.max(1, Math.round(bitmap.width * scale));
-    source.height = Math.max(1, Math.round(bitmap.height * scale));
-    capture.drawImage(bitmap, 0, 0, source.width, source.height);
+    captureRGB(bitmap, Math.max(1, Math.round(bitmap.width * scale)),
+      Math.max(1, Math.round(bitmap.height * scale)));
     bitmap.close();
     status.textContent = "Analyzing photo…";
     showSource();
@@ -202,9 +205,7 @@ async function frame(active) {
     const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
     const width = Math.round(video.videoWidth * scale);
     const height = Math.round(video.videoHeight * scale);
-    if (source.width !== width) source.width = width;
-    if (source.height !== height) source.height = height;
-    capture.drawImage(video, 0, 0, width, height);
+    captureRGB(video, width, height);
     await predict(active);
     if (stream !== active) return;
     const next = () => {

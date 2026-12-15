@@ -37,8 +37,8 @@ class ExpressionApp:
         root.protocol("WM_DELETE_WINDOW", self.close)
 
     @torch.inference_mode()
-    def annotate(self, frame):
-        faces = self.detector.detect(frame)
+    def annotate(self, frame, photo=False):
+        faces = self.detector.detect_photo(frame) if photo else self.detector.detect(frame)
         if not faces:
             return frame, 0
         crops = [self.transform(Image.fromarray(frame[y:y+h, x:x+w])) for x, y, w, h in faces]
@@ -49,7 +49,7 @@ class ExpressionApp:
         for (x, y, w, h), score, label in zip(faces, scores, labels):
             if score >= policy["threshold"]:
                 color = (80, 225, 175)
-                caption = f"{CLASSES[label].title()} {score:.0%}"
+                caption = f"{CLASSES[label].title()} {score:.1%}"
             else:
                 color = (255, 205, 105)
                 caption = "Expression uncertain"
@@ -59,8 +59,8 @@ class ExpressionApp:
             cv2.putText(frame, caption, position, cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 1)
         return frame, len(faces)
 
-    def display(self, frame):
-        annotated, count = self.annotate(frame)
+    def display(self, frame, photo=False):
+        annotated, count = self.annotate(frame, photo)
         self.annotated_image = Image.fromarray(annotated)
         self.render_preview()
         self.status.set(f"Faces detected · {count}" if count else "No faces detected.")
@@ -85,8 +85,8 @@ class ExpressionApp:
             try:
                 with Image.open(path) as source:
                     image = ImageOps.exif_transpose(source).convert("RGB")
-                    image.thumbnail((1600, 1600))
-                self.display(np.asarray(image))
+                    image = self.detector.prepare_photo(image)
+                self.display(np.asarray(image), photo=True)
             except (OSError, ValueError) as error:
                 messagebox.showerror("Could not open image", str(error))
 
@@ -112,7 +112,7 @@ class ExpressionApp:
             self.stop_camera()
             self.status.set("Webcam frame unavailable.")
             return
-        self.display(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+        self.display(self.detector.prepare_camera(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)))
         self.job = self.root.after(15, self.update_camera)
 
     def stop_camera(self):

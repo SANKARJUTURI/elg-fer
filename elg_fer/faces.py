@@ -1,7 +1,20 @@
+import math
 from pathlib import Path
 
 import cv2
 import numpy as np
+from PIL import Image
+
+
+def rounded(value):
+    return math.floor(float(value) + 0.5)
+
+
+def intersection_over_union(a, b):
+    x, y, w, h = a
+    u, v, r, s = b
+    area = max(0, min(x+w, u+r) - max(x, u)) * max(0, min(y+h, v+s) - max(y, v))
+    return area / (w*h + r*s - area)
 
 
 class FaceDetector:
@@ -16,10 +29,12 @@ class FaceDetector:
     def detect(self, frame):
         height, width = frame.shape[:2]
         scale = self.size / max(width, height)
-        scaled_width = max(1, round(width * scale))
-        scaled_height = max(1, round(height * scale))
+        scaled_width = max(1, rounded(width * scale))
+        scaled_height = max(1, rounded(height * scale))
         image = np.zeros((self.size, self.size, 3), dtype=np.uint8)
-        resized = cv2.resize(frame, (scaled_width, scaled_height))
+        resized = np.asarray(Image.fromarray(frame).resize(
+            (scaled_width, scaled_height), Image.Resampling.BILINEAR
+        ))
         image[:scaled_height, :scaled_width] = cv2.cvtColor(resized, cv2.COLOR_RGB2BGR)
         _, detections = self.detector.detect(image)
         if detections is None:
@@ -40,9 +55,37 @@ class FaceDetector:
             ):
                 continue
             x_scale, y_scale = width / scaled_width, height / scaled_height
-            left, top = max(0, round(x * x_scale)), max(0, round(y * y_scale))
-            right = min(width, round((x + box_width) * x_scale))
-            bottom = min(height, round((y + box_height) * y_scale))
+            left, top = max(0, rounded(x * x_scale)), max(0, rounded(y * y_scale))
+            right = min(width, rounded((x + box_width) * x_scale))
+            bottom = min(height, rounded((y + box_height) * y_scale))
             if right - left >= 30 and bottom - top >= 30:
                 faces.append((left, top, right - left, bottom - top))
         return faces
+
+    @staticmethod
+    def prepare_photo(image):
+        longest = max(image.size)
+        scale = min(1600 / longest, max(1, 480 / longest))
+        size = tuple(max(1, rounded(n * scale)) for n in image.size)
+        return image.resize(size, Image.Resampling.BILINEAR)
+
+    def prepare_camera(self, frame):
+        height, width = frame.shape[:2]
+        if max(width, height) <= self.size:
+            return frame
+        scale = self.size / max(width, height)
+        size = (rounded(width * scale), rounded(height * scale))
+        return np.asarray(Image.fromarray(frame).resize(size, Image.Resampling.BILINEAR))
+
+    def detect_photo(self, frame):
+        faces = self.detect(frame)
+        height, width = frame.shape[:2]
+        if not faces and max(width, height) > self.size:
+            w, h = math.ceil(width * 0.62), math.ceil(height * 0.62)
+            for x in (0, width - w):
+                for y in (0, height - h):
+                    for u, v, a, b in self.detect(frame[y:y+h, x:x+w]):
+                        box = (x + u, y + v, a, b)
+                        if all(intersection_over_union(box, other) <= 0.30 for other in faces):
+                            faces.append(box)
+        return sorted(faces, key=lambda box: box[0])
