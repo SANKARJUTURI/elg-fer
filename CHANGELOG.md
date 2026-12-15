@@ -1,6 +1,5 @@
 # ELG-FER v1.1.0
 
-- Download a self-contained Apple silicon desktop app in a single disk image.
 - Review current FER2013 and CK+48 results, per-expression metrics, confusion matrices and fine-tuning history.
 
 # ELG-FER v1.0.0

@@ -1,8 +1,6 @@
 # ELG-FER v1.1.0
 
-[Open the app](https://sankarjuturi.github.io/elg-fer/) · [Download the Mac app (Apple silicon)](https://github.com/SANKARJUTURI/elg-fer/releases/download/v1.1.0/ELG-FER.dmg) · [Evaluation results](https://sankarjuturi.github.io/elg-fer/metrics.html)
-
-Open the disk image, drag ELG-FER to Applications, then open ELG-FER. No Python or browser is required. This build is not notarized and macOS may block it. Use the online version on other platforms.
+[Open the app](https://sankarjuturi.github.io/elg-fer/) · [Evaluation results](https://sankarjuturi.github.io/elg-fer/metrics.html)
 
 The classifier estimates visible expressions. Its scores cannot establish what a person feels.
 
@@ -99,7 +97,7 @@ If you have the local checkpoint fine-tuned with more FER2013 examples of anger,
 python -m elg_fer.app runs/class-balance/elg.pt
 ```
 
-The included macOS launcher expects this project at `~/Desktop/Project`, a Python environment at `.venv312`, and the local checkpoint at `runs/class-balance/elg.pt`. Training checkpoints and datasets are excluded from the repository. Use the release disk image for a self-contained Mac app.
+The included macOS launcher expects this project at `~/Desktop/Project`, a Python environment at `.venv312`, and the local checkpoint at `runs/class-balance/elg.pt`. Training checkpoints and datasets are excluded from the repository.
 
 ## Browser image tester
 
