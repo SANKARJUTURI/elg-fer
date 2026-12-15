@@ -1,4 +1,4 @@
-import {detectorSize} from "./face-detector.js";
+import {detectorSize, overlap} from "./face-detector.js?v=2";
 
 const size = 128;
 // Serialize requests because the GPU session cannot run overlapping predictions.
@@ -51,15 +51,33 @@ const detectorCanvas = document.createElement("canvas");
 detectorCanvas.width = detectorCanvas.height = detectorSize;
 const detectorContext = detectorCanvas.getContext("2d", { willReadFrequently: true });
 
-async function findFaces() {
-  const scale = detectorSize / Math.max(source.width, source.height);
-  const width = Math.max(1, Math.round(source.width * scale));
-  const height = Math.max(1, Math.round(source.height * scale));
+async function findFaces(sx = 0, sy = 0, sw = source.width, sh = source.height) {
+  const scale = detectorSize / Math.max(sw, sh);
+  const width = Math.max(1, Math.round(sw * scale));
+  const height = Math.max(1, Math.round(sh * scale));
   detectorContext.clearRect(0, 0, detectorSize, detectorSize);
-  detectorContext.drawImage(source, 0, 0, width, height);
+  detectorContext.drawImage(source, sx, sy, sw, sh, 0, 0, width, height);
   const rgba = detectorContext.getImageData(0, 0, detectorSize, detectorSize).data;
   return request({type: "detect", rgba, width, height,
-    originalWidth: source.width, originalHeight: source.height});
+    originalWidth: sw, originalHeight: sh});
+}
+
+// Retry distant faces at a larger scale if the full photo yielded no boxes.
+async function scanPhoto() {
+  const faces = await findFaces();
+  if (faces.length || Math.max(source.width, source.height) <= detectorSize) return faces;
+  const w = Math.ceil(source.width * 0.62);
+  const h = Math.ceil(source.height * 0.62);
+  for (const x of [0, source.width - w]) {
+    for (const y of [0, source.height - h]) {
+      for (const face of await findFaces(x, y, w, h)) {
+        face.x += x;
+        face.y += y;
+        if (faces.every(other => overlap(face, other) <= 0.30)) faces.push(face);
+      }
+    }
+  }
+  return faces;
 }
 
 function classify({x, y, width, height}) {
@@ -114,12 +132,13 @@ function annotate({x, y, width, height}, result, count) {
   const font = Math.max(10, Math.round(Math.min(source.width / 25, width / 6)));
   context.font = "bold " + font + "px system-ui";
   const short = result.replace(" model score", "").replace("Expression uncertain", "Uncertain");
-  const lines = count > 1 ? short.split(" · ") : [short];
+  const lines = count > 1 || width < source.width * 0.45 ? short.split(" · ") : [short];
   const pad = Math.ceil(font / 4);
-  const w = Math.min(source.width, Math.ceil(Math.max(...lines.map(line => context.measureText(line).width))) + 2 * pad);
+  const w = Math.min(width, Math.ceil(Math.max(...lines.map(line => context.measureText(line).width))) + 2 * pad);
   const h = font * lines.length + 2 * pad;
   const left = Math.max(0, Math.min(x + (width - w) / 2, source.width - w));
-  const top = y >= h ? y - h : Math.min(y + height, source.height - h);
+  // Keep captions within their own row even when faces are tightly packed.
+  const top = Math.max(y, y + height - h);
   context.fillStyle = "#102f2b";
   context.fillRect(left, top, w, h);
   context.fillStyle = "white";
@@ -131,31 +150,27 @@ function annotate({x, y, width, height}, result, count) {
 }
 
 async function predict(active) {
-  const faces = await findFaces();
+  const faces = active ? await findFaces() : await scanPhoto();
   const total = faces.length;
-  if (!active) {
-    faces.sort((a, b) => a.x - b.x);
-    faces.forEach(outline);
-  }
+  if (!active) faces.sort((a, b) => a.x - b.x);
   const results = [];
-  function display(face, index) {
-    annotate(face, results[index], total);
+  function display(result, index) {
+    annotate(faces[index], result, total);
     const item = document.createElement("li");
-    item.textContent = results[index];
+    item.textContent = result;
     predictions.append(item);
   }
+  if (!active) faces.forEach(outline);
   for (const [index, face] of faces.entries()) {
     if (active && stream !== active) return;
     if (!active) status.textContent = `Analyzing face ${index + 1} of ${total}…`;
     results.push(await classify(face));
-    if (!active) display(face, index);
+    if (!active && results.length < total) display(results[index], index);
   }
-  if (active) {
-    if (stream !== active) return;
-    showSource();
-    faces.forEach(outline);
-    faces.forEach(display);
-  }
+  if (active && stream !== active) return;
+  showSource();
+  faces.forEach(outline);
+  results.forEach(display);
   status.textContent = total ? `${total} ${total === 1 ? "face" : "faces"} detected.` : "No faces detected.";
 }
 

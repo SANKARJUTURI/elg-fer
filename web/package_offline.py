@@ -65,7 +65,7 @@ ort.env.wasm.wasmPaths = {{wasm: URL.createObjectURL(binary), mjs: URL.createObj
 {detector}
 {predict}
 </script>"""
-html = (root / "index.html").read_text().replace('<script type="module" src="./web/predict.js"></script>', scripts)
+html = (root / "index.html").read_text().replace('<script type="module" src="./web/predict.js?v=3"></script>', scripts)
 start = html.index('<a href="./metrics.html">')
 html = html[:start] + "Offline edition" + html[html.index("</header>", start):]
 app = out / "ELG-FER.html"
