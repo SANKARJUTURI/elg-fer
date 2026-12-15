@@ -101,7 +101,7 @@ The included macOS launcher expects this project at `~/Desktop/Project`, a Pytho
 
 ## Browser image tester
 
-Choose a photo or start the webcam in the browser tester. YuNet checks for faces before the model fine-tuned on FER2013 and CK+48 classifies the accepted crops. Processing stays in the browser. Models preload unless the browser signals data saver mode. The classifier uses WebGPU when available and falls back to WebAssembly. Webcam labels show each face’s predicted expression and model score. On phones, use Switch camera to alternate between front and rear cameras. [Live ELG-FER image tester](https://sankarjuturi.github.io/elg-fer/) · [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/)
+Choose a photo or start the webcam in the browser tester. YuNet checks for faces before the model fine-tuned on FER2013 and CK+48 classifies the accepted crops. Processing stays in the browser. Models preload unless the browser signals data saver mode. The classifier uses WebGPU when available and falls back to WebAssembly. Photo and webcam labels show each face’s predicted expression and model score. Group photos display results as each face is processed. On phones, use Switch camera to alternate between front and rear cameras. [Live ELG-FER image tester](https://sankarjuturi.github.io/elg-fer/) · [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/)
 
 To rebuild the browser model after training, install `onnx` in the project Python environment and run the following command. The export writes the model and its matching confidence policy.
 

@@ -37,7 +37,10 @@ with tarfile.open(fileobj=io.BytesIO(archive)) as package:
     loader = encoded(runtime("ort-wasm-simd-threaded.mjs"))
     wasm = encoded(runtime("ort-wasm-simd-threaded.wasm"))
 
-predict = (web / "predict.js").read_text()
+inference = (web / "inference.js").read_text()
+ui = (web / "predict.js").read_text()
+# Inline both modules into one scope for the file:// build.
+predict = inference + "\n" + ui.replace("const size = 128;", "")
 predict = "\n".join(line for line in predict.splitlines()
                     if not line.startswith(("import ", "ort.env.wasm.wasmPaths")))
 for name in ("face-detection-yunet.onnx", "elg-fer.onnx"):

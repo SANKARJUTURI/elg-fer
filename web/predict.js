@@ -1,12 +1,39 @@
-import {decodeFaces, detectorSize} from "./face-detector.js";
-import * as ort from "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.webgpu.min.mjs";
+import {detectorSize} from "./face-detector.js";
 
-const classes = ["Anger", "Disgust", "Fear", "Happiness", "Sadness", "Surprise", "Neutral"];
 const size = 128;
-const mean = [0.485, 0.456, 0.406];
-const deviation = [0.229, 0.224, 0.225];
-ort.env.wasm.numThreads = 1;
-ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+// Serialize requests because the GPU session cannot run overlapping predictions.
+let worker;
+let queue = Promise.resolve();
+function request(data) {
+  const job = queue.then(async () => {
+    if (location.protocol === "file:") return infer(data); // Bundled offline edition
+    if (worker === undefined) {
+      try {
+        worker = new Worker(new URL("./inference.js", import.meta.url), {type: "module"});
+      } catch {
+        worker = null;
+      }
+    }
+    if (!worker) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      return (await import("./inference.js")).infer(data);
+    }
+    return new Promise((resolve, reject) => {
+      worker.onmessage = ({data: reply}) => {
+        if (reply.error) reject(new Error(reply.error));
+        else resolve(reply.result);
+      };
+      worker.onerror = event => {
+        worker?.terminate();
+        worker = null;
+        reject(new Error(event.message || "Worker failed"));
+      };
+      worker.postMessage(data, data.rgba ? [data.rgba.buffer] : []);
+    });
+  });
+  queue = job.catch(() => {});
+  return job;
+}
 
 const input = document.querySelector("#image");
 const status = document.querySelector("#status");
@@ -18,52 +45,27 @@ const capture = source.getContext("2d");
 const crop = document.createElement("canvas");
 crop.width = crop.height = size;
 const cropContext = crop.getContext("2d", { willReadFrequently: true });
-let resources;
+
 
 const detectorCanvas = document.createElement("canvas");
 detectorCanvas.width = detectorCanvas.height = detectorSize;
 const detectorContext = detectorCanvas.getContext("2d", { willReadFrequently: true });
 
-async function findFaces(detector) {
+async function findFaces() {
   const scale = detectorSize / Math.max(source.width, source.height);
   const width = Math.max(1, Math.round(source.width * scale));
   const height = Math.max(1, Math.round(source.height * scale));
   detectorContext.clearRect(0, 0, detectorSize, detectorSize);
   detectorContext.drawImage(source, 0, 0, width, height);
   const rgba = detectorContext.getImageData(0, 0, detectorSize, detectorSize).data;
-  const area = detectorSize * detectorSize;
-  const bgr = new Float32Array(3 * area);
-  for (let index = 0; index < area; index++) {
-    bgr[index] = rgba[4 * index + 2];
-    bgr[area + index] = rgba[4 * index + 1];
-    bgr[2 * area + index] = rgba[4 * index];
-  }
-  const input = new ort.Tensor("float32", bgr, [1, 3, detectorSize, detectorSize]);
-  const outputs = await detector.run({input});
-  return decodeFaces(outputs, width, height, source.width, source.height);
+  return request({type: "detect", rgba, width, height,
+    originalWidth: source.width, originalHeight: source.height});
 }
 
-async function loadPolicy() {
-  const response = await fetch(new URL("./elg-fer.policy.json", import.meta.url));
-  if (!response.ok) throw new Error("Could not load the expression confidence policy");
-  return response.json();
-}
-
-async function classify(model, policy, {x, y, width, height}) {
+function classify({x, y, width, height}) {
   cropContext.drawImage(source, x, y, width, height, 0, 0, size, size);
   const rgba = cropContext.getImageData(0, 0, size, size).data;
-  const area = size * size;
-  const values = new Float32Array(3 * area);
-  for (let channel = 0; channel < 3; channel++) {
-    for (let pixel = 0; pixel < area; pixel++) {
-      values[channel * area + pixel] = (rgba[4 * pixel + channel] / 255 - mean[channel]) / deviation[channel];
-    }
-  }
-  const {logits} = await model.run({image: new ort.Tensor("float32", values, [1, 3, size, size])});
-  const peak = Math.max(...logits.data);
-  const score = 1 / logits.data.reduce((sum, value) => sum + Math.exp((value - peak) / policy.temperature), 0);
-  if (!(score >= policy.threshold)) return "Expression uncertain";
-  return `${classes[logits.data.indexOf(peak)]} · ${(100 * score).toFixed(1)}% model score`;
+  return request({type: "classify", rgba});
 }
 
 input.addEventListener("change", async () => {
@@ -76,12 +78,14 @@ input.addEventListener("change", async () => {
     status.textContent = "Opening image…";
     await pending;
     const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    const longest = Math.max(bitmap.width, bitmap.height);
+    const scale = Math.min(1600 / longest, Math.max(1, 480 / longest));
     source.width = Math.max(1, Math.round(bitmap.width * scale));
     source.height = Math.max(1, Math.round(bitmap.height * scale));
     capture.drawImage(bitmap, 0, 0, source.width, source.height);
     bitmap.close();
     status.textContent = "Analyzing photo…";
+    showSource();
     await predict();
   } catch (error) {
     console.error(error);
@@ -92,87 +96,67 @@ input.addEventListener("change", async () => {
   }
 });
 
-async function modelBytes(url, version) {
-  if (typeof url !== "string") return url; // Embedded offline build
-  const response = await fetch(url + "?v=" + version, {cache: "force-cache"});
-  if (!response.ok) throw new Error("Model download failed");
-  return new Uint8Array(await response.arrayBuffer());
+function showSource() {
+  if (preview.width !== source.width) preview.width = source.width;
+  if (preview.height !== source.height) preview.height = source.height;
+  context.drawImage(source, 0, 0);
+  preview.hidden = false;
+  predictions.replaceChildren();
 }
 
-async function classifier(bytes) {
-  const cpu = () => ort.InferenceSession.create(bytes, {executionProviders: ["wasm"]});
-  if (!navigator.gpu || location.protocol === "file:") return cpu();
-  try {
-    const gpu = await ort.InferenceSession.create(bytes, {executionProviders: ["webgpu", "wasm"]});
-    let fallback;
-    return {
-      async run(feeds) {
-        if (!fallback) {
-          try {
-            return await gpu.run(feeds);
-          } catch (error) {
-            console.warn("Switching to CPU", error);
-            fallback ??= cpu();
-          }
-        }
-        return (await fallback).run(feeds);
-      }
-    };
-  } catch {
-    return cpu();
-  }
-}
-
-function prepare() {
-  resources ??= Promise.all([
-    modelBytes(new URL("./face-detection-yunet.onnx", import.meta.url).href, "8f2383e4"),
-    modelBytes(new URL("./elg-fer.onnx", import.meta.url).href, "372dbb9c"),
-    loadPolicy(),
-  ]).then(async ([detectorBytes, weights, policy]) => {
-    // Both providers share the same runtime initialization.
-    const detector = await ort.InferenceSession.create(detectorBytes, {executionProviders: ["wasm"]});
-    return [detector, await classifier(weights), policy];
-  }).catch(error => { resources = undefined; throw error; });
-  return resources;
-}
-
-function annotate({x, y, width, height}, result) {
-  const font = Math.max(15, Math.round(source.width / 25));
+function outline({x, y, width, height}) {
   context.strokeStyle = "#50e1af";
-  context.lineWidth = Math.max(2, source.width / 240);
+  context.lineWidth = Math.max(2, source.width / 320);
   context.strokeRect(x, y, width, height);
+}
+
+function annotate({x, y, width, height}, result, count) {
+  const font = Math.max(10, Math.round(Math.min(source.width / 25, width / 6)));
   context.font = "bold " + font + "px system-ui";
-  const text = result.replace(" model score", "").replace("Expression uncertain", "Uncertain");
-  const w = Math.min(source.width, Math.ceil(context.measureText(text).width) + 16);
-  const h = font + 10;
-  const left = Math.max(0, Math.min(x, source.width - w));
+  const short = result.replace(" model score", "").replace("Expression uncertain", "Uncertain");
+  const lines = count > 1 ? short.split(" · ") : [short];
+  const pad = Math.ceil(font / 4);
+  const w = Math.min(source.width, Math.ceil(Math.max(...lines.map(line => context.measureText(line).width))) + 2 * pad);
+  const h = font * lines.length + 2 * pad;
+  const left = Math.max(0, Math.min(x + (width - w) / 2, source.width - w));
   const top = y >= h ? y - h : Math.min(y + height, source.height - h);
   context.fillStyle = "#102f2b";
   context.fillRect(left, top, w, h);
   context.fillStyle = "white";
   context.textBaseline = "middle";
-  context.fillText(text, left + 8, top + h / 2, Math.max(1, w - 16));
+  context.textAlign = "center";
+  lines.forEach((line, i) => {
+    context.fillText(line, left + w / 2, top + pad + font * (i + 0.5), Math.max(1, w - 2 * pad));
+  });
 }
 
 async function predict(active) {
-  const [detector, model, policy] = await prepare();
-  const faces = await findFaces(detector);
-  // WebGPU sessions allow only one inference at a time.
+  const faces = await findFaces();
+  const total = faces.length;
+  if (!active) {
+    faces.sort((a, b) => a.x - b.x);
+    faces.forEach(outline);
+  }
   const results = [];
-  for (const face of faces) results.push(await classify(model, policy, face));
-  if (active && stream !== active) return;
-  if (preview.width !== source.width) preview.width = source.width;
-  if (preview.height !== source.height) preview.height = source.height;
-  context.drawImage(source, 0, 0);
-  preview.hidden = false;
-  status.textContent = faces.length ? `${faces.length} ${faces.length === 1 ? "face" : "faces"} detected.` : "No faces detected.";
-  predictions.replaceChildren();
-  faces.forEach((face, index) => {
-    if (active) annotate(face, results[index]);
+  function display(face, index) {
+    annotate(face, results[index], total);
     const item = document.createElement("li");
     item.textContent = results[index];
     predictions.append(item);
-  });
+  }
+  for (const [index, face] of faces.entries()) {
+    if (active && stream !== active) return;
+    if (!active) status.textContent = `Analyzing face ${index + 1} of ${total}…`;
+    results.push(await classify(face));
+    if (!active) display(face, index);
+  }
+  if (active) {
+    if (stream !== active) return;
+    showSource();
+    faces.forEach(outline);
+    faces.forEach(display);
+  }
+  status.textContent = total ? `${total} ${total === 1 ? "face" : "faces"} detected.` : "No faces detected.";
 }
 
 const camera = document.querySelector("#camera");
@@ -266,4 +250,4 @@ async function startCamera(mode, switching = false) {
 camera.onclick = () => stream ? stopCamera() : startCamera(facing);
 flip.onclick = () => startCamera(facing === "user" ? "environment" : "user", true);
 window.addEventListener("pagehide", stopCamera);
-if (!navigator.connection?.saveData) prepare().catch(console.warn);
+if (!navigator.connection?.saveData) request({type: "prepare"}).catch(console.warn);
