@@ -80,6 +80,10 @@ def train(args):
         accuracy = sum(actual == guess for actual, guess in zip(truth, predicted)) / len(truth)
         print(json.dumps({"epoch": epoch + 1, "train_loss": total_loss.item() / len(training),
                           "validation_accuracy": accuracy}), flush=True)
+        if getattr(args, "save_every_epoch", False):
+            torch.save({"model": model.state_dict(), "variant": args.variant,
+                        "classes": list(CLASSES), "size": SIZE},
+                       output.with_suffix(f".epoch{epoch+1}.pt"))
         if accuracy > best:
             best = accuracy
             temporary = output.with_suffix(output.suffix + ".tmp")
@@ -161,6 +165,8 @@ def main():
     training.add_argument("--device", default="cpu")
     training.add_argument("--log-every", type=int, default=0,
                           help="Log progress every N batches. Zero logs only completed epochs.")
+    training.add_argument("--save-every-epoch", action="store_true",
+                          help="Also save numbered checkpoints for fixed-epoch evaluation.")
     training.set_defaults(run=train)
     evaluation = commands.add_parser("evaluate")
     evaluation.add_argument("checkpoint")

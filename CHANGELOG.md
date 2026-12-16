@@ -1,3 +1,8 @@
+# Epoch 4 research evaluation
+
+- Added three-dataset test results, six transfer directions, pooled metrics and per-class confusion matrices.
+- Added optional numbered training checkpoints. The deployed model is unchanged.
+
 # ELG-FER v1.1.0
 
 - Review current FER2013 and CK+48 results, per-expression metrics, confusion matrices and fine-tuning history.

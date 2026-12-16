@@ -4,6 +4,35 @@
 
 The classifier estimates visible expressions. Its scores cannot establish what a person feels.
 
+## Epoch 4 results
+
+The full ELG-FER model classified **4,348 of 6,792 test images correctly (64.02%)** after four epochs of RAF-DB fine-tuning. The browser and desktop app still use the class-balanced v1.1.0 checkpoint.
+
+| Test set | Images | Accuracy | Macro F1 |
+|---|---:|---:|---:|
+| FER2013 | 3,589 | 51.10% | 44.43% |
+| RAF-DB Basic | 3,068 | 79.24% | 69.99% |
+| CK+48 | 135 | 61.48% | 49.93% |
+| Pooled | 6,792 | 64.02% | 55.24% |
+
+[Cross-dataset results and confusion matrices](reports/epoch4/report.md) · [CSV](reports/epoch4/metrics.csv) · [JSON](reports/epoch4/metrics.json)
+
+The full run started from the FER2013 and CK+48 class-balanced checkpoint. Three additional full models each trained on a single source from ImageNet initialization. Only their off-diagonal results measure transfer. Pooling counts each test image once per model. Across all six transfer directions, each image is evaluated twice. CK+48 omits contempt and has no neutral targets. Macro scores average only classes present in the target.
+
+### Repeat the experiment
+
+Use an activated Python environment on an MPS-enabled Mac. Supply the original class-balanced checkpoint at `runs/class-balance/elg.pt`. Obtain datasets under their respective terms. These experiments use the [RAF-DB Kaggle variant](https://www.kaggle.com/datasets/shuvoalok/raf-db-dataset) for noncommercial research and a CK+48 mirror. Extract RAF-DB under `data/raf-kaggle/` with the label CSVs beside `DATASET/`. Place CK+48 class folders inside `data/ckplus-kaggle/CK+48/`.
+
+```sh
+mkdir -p runs/fer-verified
+python -m elg_fer.prepare fer2013 data/fer2013/fer2013.csv runs/fer-verified/fer.csv
+PYTHONPATH=. python experiments/prepare_raf.py
+python experiments/prepare_ck.py
+zsh experiments/run.sh
+```
+
+The runner writes numbered checkpoints under `runs/epoch4/` and replaces the aggregate reports under `reports/epoch4/`. It evaluates epoch 4 even when an earlier epoch scored higher on validation. Training uses class-balanced focal loss without a teacher during these four epochs. RAF-DB reserves a stratified 10% of training for validation and removes exact decoded duplicates, giving the test set priority. CK+48 splits by subject. FER2013 uses PublicTest for validation and PrivateTest for testing.
+
 ## Architecture
 
 ![Desktop inference pipeline with local and global features, gated fusion and attention](ELG-FER-architecture.svg)
