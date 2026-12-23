@@ -58,6 +58,8 @@ class ExpressionApp:
             return frame, 0
         crops = [Image.fromarray(frame[y:y+h, x:x+w]) for x, y, w, h in faces]
         policy = self.model.inference_policy
+        # OpenCV draws in place, but Pillow can expose read-only pixels.
+        frame = frame.copy()
         for (x, y, w, h), (score, label) in zip(faces, self.model.predict(crops)):
             if score >= policy["threshold"]:
                 color = (80, 225, 175)
