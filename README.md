@@ -112,7 +112,34 @@ Evaluation emits JSON with accuracy, per-class and aggregate precision/recall/F1
 
 Use `evaluate --device mps` or `evaluate --device cuda` to accelerate dataset classification. Latency still runs on CPU. Set `--threads 1` to benchmark with the desktop app's default thread count.
 
-## Run the desktop app
+## Run the desktop app on Windows, macOS or Linux
+
+For a packaged build, extract the entire archive and keep its contents together. Open `ELG-FER.exe` on Windows, `ELG-FER.app` on macOS or run `./ELG-FER` inside the extracted Linux folder. Use a build matching your CPU architecture. Allow camera access when using the webcam.
+
+To run from the repository, use Python 3.12 with Tk (on Ubuntu install `python3-tk` and `python3-venv`). In a fresh virtual environment, run these commands from the repository root.
+
+```sh
+python -m pip install -r desktop/requirements.txt
+python -m elg_fer.app --self-test
+python -m elg_fer.app
+```
+
+The default app uses the ONNX models and confidence policy in `web/` on CPU. It works offline without a training checkpoint. The self-test runs both models without opening a window or accessing your camera.
+
+### Build native packages
+
+Run **Actions → Build desktop apps → Run workflow** on GitHub to produce separate Windows, macOS and Linux artifacts. Each job runs the packaged self-test before uploading. For a local build, run these commands on the target OS in the desktop environment.
+
+```sh
+python -m pip install "pyinstaller>=6.10,<7"
+python desktop/build.py
+```
+
+Archives appear in `dist/portable/`. Linux builds target compatible glibc systems. Windows builds are unsigned and macOS builds are ad hoc signed without notarization. OS security prompts may appear.
+
+### Optional PyTorch checkpoints
+
+With the full project dependencies installed, supply a checkpoint explicitly.
 
 ```sh
 python -m elg_fer.app runs/elg.pt

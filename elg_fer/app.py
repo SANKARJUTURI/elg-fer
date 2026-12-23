@@ -5,18 +5,34 @@ from tkinter import filedialog, messagebox, ttk
 import cv2
 import numpy as np
 from PIL import Image, ImageOps, ImageTk
-import torch
-
-from .data import preprocess
 from .faces import FaceDetector
-from .model import CLASSES, load_model
+
+
+class CheckpointModel:
+    def __init__(self, checkpoint, threads):
+        import torch
+        from .data import preprocess
+        from .model import CLASSES, load_model
+
+        torch.set_num_threads(threads)
+        self.classes = CLASSES
+        self.transform = preprocess()
+        self.model = load_model(checkpoint)
+        self.inference_policy = self.model.inference_policy
+
+    def predict(self, images):
+        import torch
+
+        with torch.inference_mode():
+            logits = self.model(torch.stack([self.transform(image) for image in images]))
+            scores, labels = (logits / self.inference_policy["temperature"]).softmax(1).max(1)
+            return zip(scores.tolist(), labels.tolist())
 
 
 class ExpressionApp:
     def __init__(self, root, model):
         self.root = root
         self.model = model
-        self.transform = preprocess()
         self.detector = FaceDetector()
         self.camera = None
         self.job = None
@@ -36,20 +52,16 @@ class ExpressionApp:
         self.preview.bind("<Configure>", self.render_preview)
         root.protocol("WM_DELETE_WINDOW", self.close)
 
-    @torch.inference_mode()
     def annotate(self, frame, photo=False):
         faces = self.detector.detect_photo(frame) if photo else self.detector.detect(frame)
         if not faces:
             return frame, 0
-        crops = [self.transform(Image.fromarray(frame[y:y+h, x:x+w])) for x, y, w, h in faces]
+        crops = [Image.fromarray(frame[y:y+h, x:x+w]) for x, y, w, h in faces]
         policy = self.model.inference_policy
-        logits = self.model(torch.stack(crops))
-        scores, labels = (logits / policy["temperature"]).softmax(1).max(1)
-        frame = frame.copy()
-        for (x, y, w, h), score, label in zip(faces, scores, labels):
+        for (x, y, w, h), (score, label) in zip(faces, self.model.predict(crops)):
             if score >= policy["threshold"]:
                 color = (80, 225, 175)
-                caption = f"{CLASSES[label].title()} {score:.1%}"
+                caption = f"{self.model.classes[label].title()} {score:.1%}"
             else:
                 color = (255, 205, 105)
                 caption = "Expression uncertain"
@@ -131,13 +143,23 @@ class ExpressionApp:
 
 def main():
     parser = argparse.ArgumentParser(description="Open the ELG-FER desktop app")
-    parser.add_argument("checkpoint")
+    parser.add_argument("checkpoint", nargs="?")
+    parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--threads", type=int, default=1)
     args = parser.parse_args()
     if args.threads < 1:
         parser.error("Thread count must be positive")
-    torch.set_num_threads(args.threads)
-    model = load_model(args.checkpoint)
+    if args.checkpoint:
+        model = CheckpointModel(args.checkpoint, args.threads)
+    else:
+        from .portable import PortableModel
+        model = PortableModel(args.threads)
+    if args.self_test:
+        FaceDetector().detect(np.zeros((128, 128, 3), dtype=np.uint8))
+        score, label = next(iter(model.predict([Image.new("RGB", (128, 128))])))
+        if not (0 < score <= 1 and 0 <= label < len(model.classes)):
+            raise RuntimeError("Invalid classifier output")
+        return
     root = tk.Tk()
     ExpressionApp(root, model)
     root.mainloop()

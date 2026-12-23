@@ -1,0 +1,27 @@
+name: Build desktop apps
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r desktop/requirements.txt "pyinstaller>=6.10,<7"
+      - run: python -m elg_fer.app --self-test
+      - run: python desktop/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ELG-FER-${{ matrix.os }}
+          path: |
+            dist/portable/*.zip
+            dist/portable/*.tar.gz
+          if-no-files-found: error
