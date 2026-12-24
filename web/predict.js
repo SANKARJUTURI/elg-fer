@@ -91,7 +91,7 @@ async function scanPhoto() {
   return faces;
 }
 
-function classify({x, y, width, height}) {
+function classifyFace({x, y, width, height}) {
   const rgba = resizeRGB(capture.getImageData(x, y, width, height), size, size);
   return request({type: "classify", rgba});
 }
@@ -173,7 +173,7 @@ async function predict(active) {
   for (const [index, face] of faces.entries()) {
     if (active && stream !== active) return;
     if (!active) status.textContent = `Analyzing face ${index + 1} of ${total}…`;
-    results.push(await classify(face));
+    results.push(await classifyFace(face));
     if (!active && results.length < total) display(results[index], index);
   }
   if (active && stream !== active) return;
