@@ -1,4 +1,4 @@
-# ELG-FER v1.2.0
+# ELG-FER v1.2.1
 
 [Open the app](https://sankarjuturi.github.io/elg-fer/) · [Evaluation results](https://sankarjuturi.github.io/elg-fer/metrics.html)
 

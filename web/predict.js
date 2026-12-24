@@ -188,6 +188,7 @@ const flip = document.querySelector("#switch-camera");
 const video = document.createElement("video");
 video.muted = video.playsInline = true;
 let stream;
+let starting = false;
 let facing = "user";
 let generation = 0;
 let pending = Promise.resolve();
@@ -226,6 +227,7 @@ function stopCamera(keepExpanded = false) {
   if (!keepExpanded) setExpanded(false);
   fullscreen.hidden = !keepExpanded;
   panel.classList.remove("live");
+  starting = false;
   generation++;
   stream?.getTracks().forEach(track => track.stop());
   stream = video.srcObject = null;
@@ -234,7 +236,7 @@ function stopCamera(keepExpanded = false) {
   camera.textContent = "Start webcam";
   camera.disabled = false;
   input.disabled = true;
-  pending.finally(() => { if (!stream && !camera.disabled) input.disabled = false; });
+  pending.finally(() => { if (!starting && !stream && !camera.disabled) input.disabled = false; });
   status.textContent = "Webcam stopped.";
 }
 
@@ -263,7 +265,9 @@ async function frame(active) {
 async function startCamera(mode, switching = false) {
   stopCamera(switching && panel.classList.contains("expanded"));
   const id = generation;
-  input.disabled = camera.disabled = true;
+  starting = true;
+  input.disabled = true;
+  camera.textContent = "Cancel webcam";
   status.textContent = switching ? "Switching camera…" : "Waiting for camera permission…";
   try {
     await pending;
@@ -281,6 +285,7 @@ async function startCamera(mode, switching = false) {
     video.srcObject = active;
     await video.play();
     if (generation !== id) return;
+    starting = false;
     panel.classList.add("live");
     fullscreen.hidden = false;
     camera.textContent = "Stop webcam";
@@ -304,7 +309,7 @@ async function startCamera(mode, switching = false) {
   }
 }
 
-camera.onclick = () => stream ? stopCamera() : startCamera(facing);
+camera.onclick = () => starting || stream ? stopCamera() : startCamera(facing);
 flip.onclick = () => startCamera(facing === "user" ? "environment" : "user", true);
 window.addEventListener("pagehide", () => stopCamera());
 if (!navigator.connection?.saveData) request({type: "prepare"}).catch(console.warn);

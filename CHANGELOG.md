@@ -1,3 +1,9 @@
+# ELG-FER v1.2.1
+
+- Keep Stop Webcam and Quit responsive during camera startup and prediction. Clear the preview on Stop.
+- Quit with the desktop button, Ctrl+Q or Command+Q on macOS.
+- Cancel webcam startup in the browser and offline edition, including while waiting for permission.
+
 # ELG-FER v1.2.0
 
 - Fill the webcam preview on desktop, web and offline editions. Exit full screen with the on-screen control or Escape.
