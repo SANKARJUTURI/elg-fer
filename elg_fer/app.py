@@ -45,12 +45,30 @@ class ExpressionApp:
         ttk.Button(toolbar, text="Open Image…", command=self.open_image).pack(side="left")
         self.camera_button = ttk.Button(toolbar, text="Start Webcam", command=self.toggle_camera)
         self.camera_button.pack(side="left", padx=8)
+        self.fullscreen_button = ttk.Button(toolbar, text="Full Screen", command=self.toggle_fullscreen)
+        self.fullscreen_button.pack(side="right")
+        root.bind("<Escape>", lambda event: self.set_fullscreen(False))
+        root.bind("<F11>", self.toggle_fullscreen)
+        root.bind("<Configure>", self.sync_fullscreen)
         self.status = tk.StringVar(value="Open an image or start your webcam.")
         ttk.Label(root, textvariable=self.status, padding=(14, 6)).pack(side="bottom", fill="x")
-        self.preview = tk.Label(root, bg="#17212b", fg="white", text="Image and webcam preview")
-        self.preview.pack(fill="both", expand=True, padx=14, pady=(0, 8))
+        self.preview = tk.Label(root, bg="#17212b", fg="white", text="Image and webcam preview",
+                                borderwidth=0, highlightthickness=0, padx=0, pady=0)
+        self.preview.pack(fill="both", expand=True)
         self.preview.bind("<Configure>", self.render_preview)
         root.protocol("WM_DELETE_WINDOW", self.close)
+
+    def sync_fullscreen(self, event=None):
+        if event is None or event.widget is self.root:
+            active = self.root.attributes("-fullscreen")
+            self.fullscreen_button.configure(text="Exit Full Screen" if active else "Full Screen")
+
+    def set_fullscreen(self, active):
+        self.root.attributes("-fullscreen", active)
+        self.sync_fullscreen()
+
+    def toggle_fullscreen(self, event=None):
+        self.set_fullscreen(not self.root.attributes("-fullscreen"))
 
     def annotate(self, frame, photo=False):
         faces = self.detector.detect_photo(frame) if photo else self.detector.detect(frame)
@@ -76,6 +94,7 @@ class ExpressionApp:
     def display(self, frame, photo=False):
         annotated, count = self.annotate(frame, photo)
         self.annotated_image = Image.fromarray(annotated)
+        self.preview_is_photo = photo
         self.render_preview()
         self.status.set(f"Faces detected · {count}" if count else "No faces detected.")
 
@@ -84,9 +103,12 @@ class ExpressionApp:
             return
         width, height = self.preview.winfo_width(), self.preview.winfo_height()
         if width <= 1 or height <= 1:
-            width, height = 812, 550
-        image = self.annotated_image.copy()
-        image.thumbnail((width, height))
+            return
+        if self.preview_is_photo:
+            image = self.annotated_image.copy()
+            image.thumbnail((width, height))
+        else:
+            image = ImageOps.fit(self.annotated_image, (width, height), Image.Resampling.BILINEAR)
         self.photo = ImageTk.PhotoImage(image)
         self.preview.configure(image=self.photo, text="")
 
@@ -126,6 +148,7 @@ class ExpressionApp:
             self.stop_camera()
             self.status.set("Webcam frame unavailable.")
             return
+        frame = cv2.flip(frame, 1)
         self.display(self.detector.prepare_camera(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)))
         self.job = self.root.after(15, self.update_camera)
 

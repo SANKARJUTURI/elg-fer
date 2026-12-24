@@ -49,7 +49,13 @@ function captureRGB(image, width, height) {
   const h = image.videoHeight || image.height;
   if (source.width !== w) source.width = w;
   if (source.height !== h) source.height = h;
+  capture.save();
+  if (image === video && facing !== "environment") {
+    capture.translate(w, 0);
+    capture.scale(-1, 1);
+  }
   capture.drawImage(image, 0, 0);
+  capture.restore();
   if (w !== width || h !== height) {
     const data = resizeRGB(capture.getImageData(0, 0, w, h), width, height);
     source.width = width;
@@ -186,7 +192,40 @@ let facing = "user";
 let generation = 0;
 let pending = Promise.resolve();
 
-function stopCamera() {
+const panel = preview.closest("section");
+const fullscreen = document.querySelector("#fullscreen");
+
+function setExpanded(active) {
+  panel.classList.toggle("expanded", active);
+  fullscreen.textContent = active ? "Exit full screen" : "Full screen";
+  if (!active && document.fullscreenElement === panel) {
+    document.exitFullscreen().catch(() => {});
+  }
+}
+
+fullscreen.onclick = async () => {
+  const expand = !panel.classList.contains("expanded");
+  setExpanded(expand);
+  if (expand && document.fullscreenEnabled) {
+    try {
+      await panel.requestFullscreen();
+      if (!panel.classList.contains("expanded")) setExpanded(false);
+    } catch {
+      // The fixed panel still fills the viewport on restricted browsers.
+    }
+  }
+};
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement) setExpanded(false);
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") setExpanded(false);
+});
+
+function stopCamera(keepExpanded = false) {
+  if (!keepExpanded) setExpanded(false);
+  fullscreen.hidden = !keepExpanded;
+  panel.classList.remove("live");
   generation++;
   stream?.getTracks().forEach(track => track.stop());
   stream = video.srcObject = null;
@@ -222,7 +261,7 @@ async function frame(active) {
 }
 
 async function startCamera(mode, switching = false) {
-  stopCamera();
+  stopCamera(switching && panel.classList.contains("expanded"));
   const id = generation;
   input.disabled = camera.disabled = true;
   status.textContent = switching ? "Switching camera…" : "Waiting for camera permission…";
@@ -237,11 +276,13 @@ async function startCamera(mode, switching = false) {
     if (generation !== id) return active.getTracks().forEach(track => track.stop());
     stream = active;
     const track = active.getVideoTracks()[0];
-    facing = track.getSettings().facingMode || mode;
+    facing = track.getSettings().facingMode || (/back|rear|environment/i.test(track.label) ? "environment" : mode);
     track.onended = () => { if (stream === active) stopCamera(); };
     video.srcObject = active;
     await video.play();
     if (generation !== id) return;
+    panel.classList.add("live");
+    fullscreen.hidden = false;
     camera.textContent = "Stop webcam";
     camera.disabled = false;
     status.textContent = "Preparing predictions…";
@@ -265,5 +306,5 @@ async function startCamera(mode, switching = false) {
 
 camera.onclick = () => stream ? stopCamera() : startCamera(facing);
 flip.onclick = () => startCamera(facing === "user" ? "environment" : "user", true);
-window.addEventListener("pagehide", stopCamera);
+window.addEventListener("pagehide", () => stopCamera());
 if (!navigator.connection?.saveData) request({type: "prepare"}).catch(console.warn);

@@ -1,3 +1,8 @@
+# ELG-FER v1.2.0
+
+- Fill the webcam preview on desktop, web and offline editions. Exit full screen with the on-screen control or Escape.
+- Mirror front cameras while keeping rear cameras and photos in their original orientation.
+
 # Epoch 4 research evaluation
 
 - Added three-dataset test results, six transfer directions, pooled metrics and per-class confusion matrices.

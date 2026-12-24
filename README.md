@@ -1,8 +1,10 @@
-# ELG-FER v1.1.0
+# ELG-FER v1.2.0
 
 [Open the app](https://sankarjuturi.github.io/elg-fer/) · [Evaluation results](https://sankarjuturi.github.io/elg-fer/metrics.html)
 
 The classifier estimates visible expressions. Its scores cannot establish what a person feels.
+
+Select **Full screen** during webcam use. Choose **Exit full screen** or press Escape to return. Desktop also supports F11. Front cameras are mirrored and phone rear cameras keep their natural orientation. Fullscreen previews crop the edges when the camera and screen proportions differ.
 
 ## Epoch 4 results
 
